@@ -235,6 +235,65 @@ def test_gamma_exposure_empty_and_malformed_strikes(fake, monkeypatch):
     assert empty["strikes"] == [] and empty["strike_count"] == 0
 
 
+@pytest.mark.parametrize("bad", [None, ["not", "a", "dict"], {"expirations": 5}])
+def test_malformed_options_response_is_fixed_text(fake, monkeypatch, bad):
+    monkeypatch.setattr(fake, "options", lambda self, ticker: bad)
+    tools = FlashAlphaTools(TEST_KEY)
+    with pytest.raises(FlashAlphaToolError) as info:
+        tools.option_expirations("AAPL")
+    assert "option_expirations failed unexpectedly" in str(info.value)
+    assert info.value.__context__ is None
+    # next_expiration may refuse the response or find no expiry: a FlashAlphaToolError either way.
+    with pytest.raises(FlashAlphaToolError) as info:
+        tools.gamma_exposure("AAPL")
+    assert info.value.__context__ is None
+
+
+def test_malformed_gex_response_is_fixed_text(fake, monkeypatch):
+    monkeypatch.setattr(fake, "gex", lambda self, symbol, **kw: None)
+    with pytest.raises(FlashAlphaToolError) as info:
+        FlashAlphaTools(TEST_KEY).gamma_exposure("AAPL", "2030-01-18")
+    assert str(info.value) == "FlashAlpha gamma_exposure failed unexpectedly (AttributeError)"
+
+
+def test_next_expiration_error_is_fixed_text(fake, monkeypatch):
+    # Valid metadata, but the expiry helper itself fails with the key in its text.
+    from openai_agents_flashalpha import client as client_module
+
+    def broken(meta):
+        raise RuntimeError(f"helper detail {TEST_KEY}")
+
+    monkeypatch.setattr(client_module, "next_expiration", broken)
+    with pytest.raises(FlashAlphaToolError) as info:
+        FlashAlphaTools(TEST_KEY).gamma_exposure("AAPL")
+    assert str(info.value) == "FlashAlpha gamma_exposure failed unexpectedly (RuntimeError)"
+    assert TEST_KEY not in repr(info.value)
+    assert info.value.__context__ is None
+
+
+def test_no_expiry_error_masks_key_passed_as_symbol(fake, monkeypatch):
+    from openai_agents_flashalpha import client as client_module
+
+    monkeypatch.setattr(client_module, "next_expiration", lambda meta: None)
+    with pytest.raises(FlashAlphaToolError) as info:
+        FlashAlphaTools(TEST_KEY).gamma_exposure(TEST_KEY)
+    assert str(info.value) == "No *** option expiration is listed after today"
+    assert TEST_KEY not in repr(info.value)
+
+
+def test_lowercase_url_escapes_of_key_are_masked(fake):
+    key = "fa_test+key/with=signs"  # synthetic
+    lower = "fa_test%2bkey%2fwith%3dsigns"
+    upper = "fa_test%2Bkey%2Fwith%3Dsigns"
+    _raise(fake, "exposure_levels", FlashAlphaError(f"GET /x?apiKey={lower} and {upper}", status_code=500))
+    with pytest.raises(FlashAlphaToolError) as info:
+        FlashAlphaTools(key).key_levels("AAPL")
+    text = str(info.value) + repr(info.value)
+    for form in (key, lower, upper):
+        assert form not in text, form
+    assert "apiKey=*** and ***" in str(info.value)
+
+
 def test_403_masks_key_in_every_field(fake):
     body = {"required_plan": f"basic {TEST_KEY}", "try_instead": f"/x?apiKey={TEST_KEY}"}
     _raise(

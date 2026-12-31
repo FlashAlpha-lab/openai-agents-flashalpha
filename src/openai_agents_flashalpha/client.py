@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 from typing import Any, Callable, Literal
 from urllib.parse import quote, quote_plus
 
@@ -40,15 +41,16 @@ class FlashAlphaToolError(Exception):
     """A FlashAlpha API call made by a tool failed.
 
     The message never contains the API key. For a ``403`` it names the plan the
-    request needs and, when the API offers one, ``try_instead``: the same call on
-    a symbol the current plan covers.
+    request needs, when the API or the method's own plan gives one, and, when
+    the API offers one, ``try_instead``: the same call on a symbol the current
+    plan covers.
 
     Attributes
     ----------
     status_code : int or None
         The HTTP status of the failed request, or None when no response came back.
     required_plan : str or None
-        The plan the request needs (on a ``403``).
+        The plan the request needs (on a ``403``), or None when it is not known.
     current_plan : str or None
         The caller's plan, when the API reports it.
     try_instead : str or None
@@ -71,21 +73,28 @@ class FlashAlphaToolError(Exception):
         self.try_instead = try_instead
 
 
+def _lower_escapes(text: str) -> str:
+    """``text`` with every ``%XX`` escape in lowercase hex (``%2B`` becomes ``%2b``)."""
+    return re.sub(r"%[0-9A-F]{2}", lambda m: m.group(0).lower(), text)
+
+
 def _key_forms(key: str) -> list[str]:
     """The ways ``key`` can appear in an error text, longest first.
 
-    The literal key, its URL-encoded forms, and the escaped forms ``repr`` and
-    JSON produce, each also for the key with surrounding whitespace removed.
+    The literal key, its URL-encoded forms (with upper- and lowercase escapes),
+    and the escaped forms ``repr`` and JSON produce, each also for the key with
+    surrounding whitespace removed.
     """
     forms: set[str] = set()
     for base in {key, key.strip()}:
         if not base:
             continue
+        encoded = {quote(base, safe=""), quote_plus(base, safe="")}
+        forms.update(encoded)
+        forms.update(_lower_escapes(form) for form in encoded)
         forms.update(
             {
                 base,
-                quote(base, safe=""),
-                quote_plus(base, safe=""),
                 repr(base)[1:-1],
                 json.dumps(base)[1:-1],
                 json.dumps(base, ensure_ascii=False)[1:-1],
@@ -121,6 +130,48 @@ def _finite(value: Any) -> float:
     except (TypeError, ValueError):
         return -1.0
     return abs(number) if math.isfinite(number) else -1.0
+
+
+def _expirations_view(symbol: str, meta: dict[str, Any]) -> dict[str, Any]:
+    """Shape a ``GET /v1/options/{ticker}`` response for :meth:`FlashAlphaTools.option_expirations`."""
+    rows = []
+    for row in meta.get("expirations") or []:
+        if not isinstance(row, dict) or not row.get("expiration"):
+            continue
+        strikes = [s for s in row.get("strikes") or [] if isinstance(s, (int, float))]
+        rows.append(
+            {
+                "expiration": row["expiration"],
+                "strike_count": len(strikes),
+                "min_strike": min(strikes) if strikes else None,
+                "max_strike": max(strikes) if strikes else None,
+            }
+        )
+    rows.sort(key=lambda r: str(r["expiration"]))
+    return {
+        "symbol": meta.get("symbol", symbol),
+        "expirations": rows,
+        "expiration_count": len(rows),
+        "next_expiration": next_expiration(meta),
+    }
+
+
+def _gex_view(symbol: str, expiry: str, gex: dict[str, Any], max_strikes: int) -> dict[str, Any]:
+    """Shape a ``GET /v1/exposure/gex/{symbol}`` response for :meth:`FlashAlphaTools.gamma_exposure`."""
+    strikes = [row for row in gex.get("strikes") or [] if isinstance(row, dict)]
+    top = sorted(strikes, key=lambda row: _finite(row.get("net_gex")), reverse=True)
+    return {
+        "symbol": gex.get("symbol", symbol),
+        "expiration": expiry,
+        "underlying_price": gex.get("underlying_price"),
+        "as_of": gex.get("as_of"),
+        "net_gex": gex.get("net_gex"),
+        "net_gex_label": gex.get("net_gex_label"),
+        "gamma_flip": gex.get("gamma_flip"),
+        "gamma_flip_status": gex.get("gamma_flip_status"),
+        "strike_count": len(strikes),
+        "strikes": top[:max_strikes],
+    }
 
 
 class FlashAlphaTools:
@@ -264,26 +315,8 @@ class FlashAlphaTools:
         which a Free key can use with :meth:`gamma_exposure`.
         """
         meta = self._call("option_expirations", lambda: self._client.options(symbol))
-        rows = []
-        for row in meta.get("expirations") or []:
-            if not isinstance(row, dict) or not row.get("expiration"):
-                continue
-            strikes = [s for s in row.get("strikes") or [] if isinstance(s, (int, float))]
-            rows.append(
-                {
-                    "expiration": row["expiration"],
-                    "strike_count": len(strikes),
-                    "min_strike": min(strikes) if strikes else None,
-                    "max_strike": max(strikes) if strikes else None,
-                }
-            )
-        rows.sort(key=lambda r: str(r["expiration"]))
-        return {
-            "symbol": meta.get("symbol", symbol),
-            "expirations": rows,
-            "expiration_count": len(rows),
-            "next_expiration": next_expiration(meta),
-        }
+        # Shaped inside _call too: a malformed response becomes a fixed, key-free text.
+        return self._call("option_expirations", lambda: _expirations_view(symbol, meta))
 
     def gamma_exposure(self, symbol: str, expiration: str | None = None) -> dict[str, Any]:
         """Gamma exposure (GEX) by strike for one expiry (Free plan for any expiry after today on stocks).
@@ -311,29 +344,18 @@ class FlashAlphaTools:
         """
         if not expiration:
             meta = self._call("gamma_exposure", lambda: self._client.options(symbol))
-            expiration = next_expiration(meta)
+            expiration = self._call("gamma_exposure", lambda: next_expiration(meta))
             if expiration is None:
                 raise FlashAlphaToolError(
-                    f"No {symbol} option expiration is listed after today"
+                    f"No {_mask(symbol, self._api_key)} option expiration is listed after today"
                 )
         expiry = expiration
         gex = self._call(
             "gamma_exposure", lambda: self._client.gex(symbol, expiration=expiry)
         )
-        strikes = [row for row in gex.get("strikes") or [] if isinstance(row, dict)]
-        top = sorted(strikes, key=lambda row: _finite(row.get("net_gex")), reverse=True)
-        return {
-            "symbol": gex.get("symbol", symbol),
-            "expiration": expiry,
-            "underlying_price": gex.get("underlying_price"),
-            "as_of": gex.get("as_of"),
-            "net_gex": gex.get("net_gex"),
-            "net_gex_label": gex.get("net_gex_label"),
-            "gamma_flip": gex.get("gamma_flip"),
-            "gamma_flip_status": gex.get("gamma_flip_status"),
-            "strike_count": len(strikes),
-            "strikes": top[: self.max_strikes],
-        }
+        return self._call(
+            "gamma_exposure", lambda: _gex_view(symbol, expiry, gex, self.max_strikes)
+        )
 
     def bsm_greeks(
         self,

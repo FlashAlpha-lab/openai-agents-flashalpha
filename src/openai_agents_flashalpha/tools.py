@@ -83,7 +83,8 @@ def flashalpha_tools(api_key: str | None = None, tier: Tier = "free") -> list[Fu
     >>> agent = Agent(name="Options analyst", tools=flashalpha_tools())  # doctest: +SKIP
     """
     if tier not in TOOL_NAMES:
-        raise ValueError(f"tier must be one of {sorted(TOOL_NAMES)}, not {tier!r}")
+        # The given value is not echoed: a key passed as tier by mistake stays out of the text.
+        raise ValueError(f"tier must be one of {sorted(TOOL_NAMES)}")
     fa = FlashAlphaTools(api_key)
 
     # Each SDK call is blocking HTTP: it runs in a worker thread, so the agent's

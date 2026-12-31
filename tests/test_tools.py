@@ -117,6 +117,13 @@ def test_invalid_tier(fake):
         flashalpha_tools(TEST_KEY, tier="alpha")  # type: ignore[arg-type]
 
 
+def test_invalid_tier_does_not_echo_a_key_passed_as_tier(fake):
+    # Arguments swapped by mistake: the key lands in tier and must not reach the text.
+    with pytest.raises(ValueError) as info:
+        flashalpha_tools("free", TEST_KEY)  # type: ignore[arg-type]
+    assert TEST_KEY not in str(info.value) and TEST_KEY not in repr(info.value)
+
+
 def test_missing_key(fake):
     with pytest.raises(FlashAlphaToolError):
         flashalpha_tools()
@@ -202,6 +209,6 @@ def test_tool_functions_are_async(fake):
 
 
 def test_public_interface():
-    assert openai_agents_flashalpha.__version__ == "0.1.0"
+    assert openai_agents_flashalpha.__version__ == "0.1.1"
     for name in openai_agents_flashalpha.__all__:
         assert hasattr(openai_agents_flashalpha, name)

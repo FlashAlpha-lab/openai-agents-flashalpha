@@ -46,6 +46,22 @@ Use `gamma_flip` as a certified level only when `gamma_flip_status` is `"availab
 
 A Free key covers single stocks such as AAPL; a stock outside the Free list gets a `403` with a `try_instead` suggestion. ETFs such as SPY and QQQ, and indexes, need the Basic plan. CME futures (`ES=F` and other `=F` symbols) need Growth.
 
+## Tracing and your API key
+
+The OpenAI Agents SDK traces agent runs by default. When a tool fails, the SDK records the tool's error text on the trace span, and those spans are exported to OpenAI.
+
+`FlashAlphaTools` turns every exception into key-free text inside its own client, before the Agents SDK sees it: FlashAlpha SDK errors and network errors are re-raised as `FlashAlphaToolError` with every form of the API key masked as `***`, and any other exception becomes a fixed message that names only its type. So when a FlashAlpha tool fails, the error on the span, the text the model reads and the SDK's log lines hold no FlashAlpha API key. The offline test suite checks this with an in-memory trace processor. The tool arguments the model sends (a symbol, an expiry, option inputs) are recorded on spans by default, as they are sent. The key is never one of them, so keep it out of prompts and agent instructions too.
+
+To turn tracing off for the whole process:
+
+```python
+from agents import set_tracing_disabled
+
+set_tracing_disabled(True)
+```
+
+`set_tracing_disabled` is part of the OpenAI Agents SDK (`openai-agents`, which this package requires). Setting the environment variable `OPENAI_AGENTS_DISABLE_TRACING=1` before the program starts does the same.
+
 ## Use the tools in an agent
 
 `flashalpha_tools()` returns the 5 Free tools. The plan is not read from your key: pass `tier="basic"` to add max pain, or `tier="growth"` to add max pain and the exposure summary. The API key is bound inside them and is never a tool parameter, so the model never sees it. The agent itself also needs your own OpenAI key in `OPENAI_API_KEY`.
@@ -112,7 +128,7 @@ print(fa.bsm_greeks(spot=100, strike=105, dte=30, sigma=0.25)["first_order"])
 
 ## Errors
 
-Failed calls raise `FlashAlphaToolError`. Its text never contains the API key. On a `403` it names the plan the request needs (`required_plan`) and, when the API gives one, `try_instead`: the same call on a symbol your plan covers.
+Failed calls raise `FlashAlphaToolError`. Its text never contains the API key. On a `403` it names the plan the request needs (`required_plan`) when the API or the method's own plan gives one and, when the API gives one, `try_instead`: the same call on a symbol your plan covers.
 
 ```python
 from openai_agents_flashalpha import FlashAlphaToolError, FlashAlphaTools

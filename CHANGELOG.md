@@ -4,7 +4,44 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] - 2026-12-31
+## [0.1.1] - 2026-12-31
+
+The first release on PyPI. The 0.1.0 tag exists, but its upload was refused and never
+reached PyPI, so `pip install openai-agents-flashalpha` starts at 0.1.1. No interface
+change: `FlashAlphaTools`, `flashalpha_tools`, `FlashAlphaToolError`, the tool names and
+the return shapes are the same as in 0.1.0.
+
+### Added
+
+- README section "Tracing and your API key": the OpenAI Agents SDK records tool errors on
+  trace spans that are exported to OpenAI, `FlashAlphaTools` turns every exception into
+  key-free text inside its own client before the SDK sees it, and
+  `set_tracing_disabled(True)` turns tracing off.
+- An offline test that invokes a tool through `on_invoke_tool` with a fake SDK client whose
+  error text holds the key, and checks the returned text, every recorded span error, the
+  exported spans and the log output for the key (with an in-memory trace processor).
+
+### Changed
+
+- The README quickstart test keeps a literal copy of the quickstart, checks the README
+  block equals it and checks its syntax with `ast.parse` only.
+- Package keywords add "options greeks".
+
+### Fixed
+
+- `option_expirations` and `gamma_exposure` now shape the API response inside the same
+  error handling as the request, so a malformed response raises `FlashAlphaToolError` with
+  a fixed text that names only the error type, instead of a raw `AttributeError` or
+  `TypeError`.
+- The key mask also covers URL-encoded forms of the key written with lowercase escapes
+  (`%2b` as well as `%2B`).
+- The "no expiration after today" error masks the key if it was passed as the symbol, and
+  an invalid `tier` error no longer repeats the value given, so a key passed as `tier` by
+  mistake stays out of the text.
+- The README, `llms.txt` and the `FlashAlphaToolError` docstring say that `required_plan`
+  can be None on a `403` when neither the API nor the method's own plan names one.
+
+## [0.1.0] - 2026-12-31 (not on PyPI)
 
 ### Added
 

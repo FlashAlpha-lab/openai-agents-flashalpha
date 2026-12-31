@@ -15,7 +15,7 @@ Install: `pip install openai-agents-flashalpha`. Set `FLASHALPHA_API_KEY` (get a
   - `max_pain(symbol, expiration=None)`: GET /v1/maxpain/{symbol}. Basic.
   - `exposure_summary(symbol)`: GET /v1/exposure/summary/{symbol}. Growth.
 - `flashalpha_tools(api_key=None, tier="free")`: list of `agents.FunctionTool` for `Agent(tools=...)`. free = 5 tools, basic adds `flashalpha_max_pain`, growth adds `flashalpha_exposure_summary`. The API key is never a tool parameter.
-- `FlashAlphaToolError`: raised on failure, API key masked; on 403 has `required_plan` and `try_instead`.
+- `FlashAlphaToolError`: raised on failure, API key masked; on 403 has `required_plan` and `try_instead` (each None when unknown).
 
 ## Rules for reading the data
 
@@ -40,6 +40,10 @@ from openai_agents_flashalpha import flashalpha_tools
 agent = Agent(name="Options analyst", tools=flashalpha_tools())
 print(Runner.run_sync(agent, "What are the call wall and put wall for AAPL?").final_output)
 ```
+
+## Tracing
+
+The OpenAI Agents SDK records tool errors on trace spans exported to OpenAI. `FlashAlphaTools` turns every exception into key-free text inside its own client before the SDK sees it. Tool arguments from the model are recorded on spans by default, as sent; the key is never a tool argument. Turn tracing off with `from agents import set_tracing_disabled; set_tracing_disabled(True)`.
 
 ## Links
 
