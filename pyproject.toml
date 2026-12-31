@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "openai-agents-flashalpha"
-version = "0.1.1"
+version = "0.1.2"
 description = "OpenAI Agents SDK tools for options analytics: gamma exposure (GEX), dealer positioning key levels, Black-Scholes Greeks and implied volatility from the FlashAlpha API"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -44,6 +44,8 @@ classifiers = [
 dependencies = [
     "openai-agents>=0.2",
     "flashalpha>=1.6.0",
+    # Time zone data for America/New_York (next_expiration) on systems without it, such as minimal Linux images.
+    "tzdata",
 ]
 
 [project.optional-dependencies]

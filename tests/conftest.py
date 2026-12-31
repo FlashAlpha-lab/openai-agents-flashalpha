@@ -16,7 +16,17 @@ def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
     def refuse(*args, **kwargs):
         raise AssertionError("tests must not use the network")
 
-    monkeypatch.setattr(socket.socket, "connect", refuse)
+    real_connect = socket.socket.connect
+
+    def loopback_only(sock, address, *args, **kwargs):
+        # asyncio's event loop on Windows builds its internal socket pair by
+        # connecting to the loopback address: allow that, refuse everything else.
+        host = address[0] if isinstance(address, tuple) and address else None
+        if host in ("127.0.0.1", "::1"):
+            return real_connect(sock, address, *args, **kwargs)
+        raise AssertionError("tests must not use the network")
+
+    monkeypatch.setattr(socket.socket, "connect", loopback_only)
     monkeypatch.setattr(socket, "create_connection", refuse)
 
 

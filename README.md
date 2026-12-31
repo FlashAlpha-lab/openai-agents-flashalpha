@@ -4,7 +4,7 @@
 [![CI](https://github.com/FlashAlpha-lab/openai-agents-flashalpha/actions/workflows/ci.yml/badge.svg)](https://github.com/FlashAlpha-lab/openai-agents-flashalpha/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/FlashAlpha-lab/openai-agents-flashalpha/blob/main/LICENSE)
 
-OpenAI Agents SDK tools for options analytics: gamma exposure (GEX), dealer positioning key levels, Black-Scholes Greeks, implied volatility, plus max pain and the full exposure summary on paid plans. They come from the [FlashAlpha](https://flashalpha.com) options analytics API, which computes them on demand from the options chain: live on paid plans, delayed on a Free key. The tools are typed `agents.FunctionTool` objects, ready for `Agent(tools=...)`, and the first example below runs on a Free key.
+OpenAI Agents SDK tools for options analytics: gamma exposure (GEX), dealer positioning key levels, Black-Scholes Greeks, implied volatility, plus max pain and the full exposure summary on paid plans. They come from the [FlashAlpha](https://flashalpha.com) options analytics API, which computes them on demand: the positioning analytics from the options chain (live on paid plans, delayed on a Free key), the Greeks and implied volatility from the inputs you pass. The tools are typed `agents.FunctionTool` objects, ready for `Agent(tools=...)`, and the first example below runs on a Free key.
 
 The OpenAI Agents SDK ships no finance tools. This package adds read-only options data tools (call wall, put wall, gamma flip, GEX by strike, options Greeks, an IV solver) built on the official [`flashalpha`](https://pypi.org/project/flashalpha/) Python SDK. API documentation: [flashalpha.com/docs](https://flashalpha.com/docs).
 
@@ -13,6 +13,8 @@ The OpenAI Agents SDK ships no finance tools. This package adds read-only option
 ```bash
 pip install openai-agents-flashalpha
 ```
+
+Version 0.1.2 is the first release on PyPI (0.1.0 and 0.1.1 never reached it). It needs Python 3.10 or later and installs the OpenAI Agents SDK (`openai-agents`) and the `flashalpha` SDK with it.
 
 Get an API key at [flashalpha.com](https://flashalpha.com) and set it in the environment:
 
@@ -79,7 +81,7 @@ result = Runner.run_sync(agent, "What are the call wall, put wall and gamma flip
 print(result.final_output)
 ```
 
-When a request needs a higher plan, the tool tells the model which plan, and the API's `try_instead` suggestion when there is one, so the agent can explain the refusal.
+When a request needs a higher plan, the tool tells the model which plan when it is known, and the API's `try_instead` suggestion when there is one, so the agent can explain the refusal.
 
 ## Tools and plans
 
@@ -97,9 +99,9 @@ When a request needs a higher plan, the tool tells the model which plan, and the
 |---------|-------|-----------------------------|
 | `"free"` (default) | the 5 Free tools | 5 |
 | `"basic"` | + `flashalpha_max_pain`, and ETF and index symbols | 250 |
-| `"growth"` | + `flashalpha_exposure_summary`, same-day (0DTE) expiries and CME futures | 10,000 |
+| `"growth"` | + `flashalpha_exposure_summary`, same-day (0DTE) GEX and key levels requests, and CME futures | 10,000 |
 
-Subscribers from before 2026-03-20 keep same-day (0DTE) access on their current plan.
+Subscribers from before 2026-03-20 keep same-day (0DTE) access to GEX and key levels requests on their current plan.
 
 Plan details: [flashalpha.com/docs/tiers.md](https://flashalpha.com/docs/tiers.md).
 

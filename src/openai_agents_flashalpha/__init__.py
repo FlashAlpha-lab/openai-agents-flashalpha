@@ -9,7 +9,7 @@ tools (:func:`flashalpha_tools`). Docs: https://flashalpha.com/docs
 from .client import PLAN_BY_METHOD, FlashAlphaToolError, FlashAlphaTools, OptionType
 from .tools import TOOL_NAMES, Tier, flashalpha_tools
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 __all__ = [
     "FlashAlphaTools",

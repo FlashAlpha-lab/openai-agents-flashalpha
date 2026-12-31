@@ -81,9 +81,10 @@ def test_package_metadata():
     tomllib = pytest.importorskip("tomllib")  # Python 3.11+
 
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    assert project["version"] == "0.1.1"
+    assert project["version"] == "0.1.2"
     keywords = {k.lower() for k in project["keywords"]}
-    for word in ("gamma exposure", "gex", "options greeks", "dealer positioning", "openai-agents"):
+    for word in ("openai agents sdk", "function tools", "gamma exposure", "gex", "options greeks",
+                 "dealer positioning", "openai-agents"):
         assert word in keywords, word
     for word in ("gamma exposure", "GEX", "Greeks", "dealer positioning", "OpenAI Agents SDK"):
         assert word in project["description"], word

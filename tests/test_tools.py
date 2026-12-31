@@ -148,14 +148,18 @@ def test_invoke_greeks_and_iv(fake):
     tools = {t.name: t for t in flashalpha_tools(TEST_KEY)}
     greeks = _invoke(
         tools["flashalpha_bsm_greeks"],
-        {"spot": 100, "strike": 100, "dte": 30, "sigma": 0.2, "option_type": "put"},
+        {"spot": 101, "strike": 105, "dte": 30, "sigma": 0.2, "option_type": "put"},
     )
     assert greeks["theoretical_price"] == 2.5
     iv = _invoke(
         tools["flashalpha_implied_volatility"],
-        {"spot": 100, "strike": 100, "dte": 30, "price": 2.5, "option_type": "call"},
+        {"spot": 99, "strike": 95, "dte": 14, "price": 2.5, "option_type": "call"},
     )
     assert iv["implied_volatility_pct"] == 20.0
+    # Each input reaches the SDK under its own name, none swapped or dropped.
+    calls = [c for inst in fake.instances for c in inst.calls]
+    assert ("greeks", (), {"spot": 101, "strike": 105, "dte": 30, "sigma": 0.2, "type": "put"}) in calls
+    assert ("iv", (), {"spot": 99, "strike": 95, "dte": 14, "price": 2.5, "type": "call"}) in calls
 
 
 def test_tool_error_reaches_model_masked(fake):
@@ -209,6 +213,10 @@ def test_tool_functions_are_async(fake):
 
 
 def test_public_interface():
-    assert openai_agents_flashalpha.__version__ == "0.1.1"
-    for name in openai_agents_flashalpha.__all__:
+    assert openai_agents_flashalpha.__version__ == "0.1.2"
+    # The supported public names: removing one from both the module and __all__ must fail here.
+    supported = {"FlashAlphaTools", "FlashAlphaToolError", "OptionType", "PLAN_BY_METHOD",
+                 "TOOL_NAMES", "Tier", "flashalpha_tools"}
+    assert supported <= set(openai_agents_flashalpha.__all__)
+    for name in supported | set(openai_agents_flashalpha.__all__):
         assert hasattr(openai_agents_flashalpha, name)

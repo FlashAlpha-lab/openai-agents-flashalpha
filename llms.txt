@@ -20,7 +20,7 @@ Install: `pip install openai-agents-flashalpha`. Set `FLASHALPHA_API_KEY` (get a
 ## Rules for reading the data
 
 - Use `gamma_flip` as a certified level only when `gamma_flip_status` is "available". A numeric gamma_flip with another status, or with no status, is an unverified level; null means no supportable level.
-- A Free key covers single stocks such as AAPL (a stock outside the Free list gets a 403 with `try_instead`); ETFs (SPY, QQQ) and indexes need Basic; CME futures (`ES=F`) need Growth; a same-day (0DTE) expiry needs Growth, except for subscribers from before 2026-03-20.
+- A Free key covers single stocks such as AAPL (a stock outside the Free list gets a 403 with `try_instead`); ETFs (SPY, QQQ) and indexes need Basic; CME futures (`ES=F`) need Growth; a same-day (0DTE) expiry on GEX or key levels requests needs Growth, except for subscribers from before 2026-03-20.
 - `pin_probability` in max pain is a 0-100 composite score, not odds.
 - `tier` is not detected from the key: pass the plan you subscribe to.
 - `net_gex` is dollars of dealer delta to hedge per 1% move in spot.

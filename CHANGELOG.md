@@ -4,10 +4,35 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [0.1.1] - 2026-12-31
+## [0.1.2] - 2026-12-31
 
-The first release on PyPI. The 0.1.0 tag exists, but its upload was refused and never
-reached PyPI, so `pip install openai-agents-flashalpha` starts at 0.1.1. No interface
+The first release on PyPI. 0.1.0 and 0.1.1 were tagged, but PyPI refused both uploads
+(HTTP 429 Too Many Requests) and neither ever reached PyPI, so
+`pip install openai-agents-flashalpha` starts at 0.1.2. No interface change:
+`FlashAlphaTools`, `flashalpha_tools`, `FlashAlphaToolError`, the tool names, the
+endpoints and the return shapes are the same as in 0.1.1.
+
+### Added
+
+- An offline test that the version in `pyproject.toml` equals
+  `openai_agents_flashalpha.__version__` and that this CHANGELOG has a heading for it.
+- `tzdata` as a dependency, so `option_expirations` and `gamma_exposure` without an
+  expiration can find today's New York date on systems without time zone data, such as
+  minimal Linux images.
+
+### Changed
+
+- The README Install section says that 0.1.2 is the first version on PyPI.
+- The README says that the Greeks and implied volatility are computed from the inputs you
+  pass, not from the options chain, and that the same-day (0DTE) rule for Growth covers GEX
+  and key levels requests.
+- The offline network guard in the tests lets asyncio connect its internal loopback socket
+  pair, so the tool tests also run on Windows.
+
+## [0.1.1] - 2026-12-31 (not on PyPI)
+
+Prepared as the first release on PyPI, but its upload was refused (HTTP 429) and never
+reached PyPI; 0.1.2 carries the same interface. The 0.1.0 tag also never reached PyPI. No interface
 change: `FlashAlphaTools`, `flashalpha_tools`, `FlashAlphaToolError`, the tool names and
 the return shapes are the same as in 0.1.0.
 
